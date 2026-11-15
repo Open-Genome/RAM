@@ -126,9 +126,8 @@ int main(int argc, char *argv[])
    if (ramfile.find(".root") == std::string::npos && ramfile.find(".ram") == std::string::npos)
       ramfile += ".ram";
 
-   bamtoramntuple(input, ramfile.c_str(),
-                  /*split=*/false, /*cache=*/true,
-                  /*compression_algorithm=*/compression, /*quality_policy=*/quality_mode);
-
-   return 0;
+   const bool converted = bamtoramntuple(input, ramfile.c_str(),
+                                         /*split=*/false, /*cache=*/true,
+                                         /*compression_algorithm=*/compression, /*quality_policy=*/quality_mode);
+   return converted ? 0 : 1;
 }

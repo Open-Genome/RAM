@@ -207,7 +207,7 @@ protected:
 
 TEST_F(BamToNTupleTest, ConversionProducesEntries)
 {
-   bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U));
 
    ASSERT_TRUE(std::filesystem::exists("test_bam.ram"));
 
@@ -218,7 +218,7 @@ TEST_F(BamToNTupleTest, ConversionProducesEntries)
 
 TEST_F(BamToNTupleTest, SameEntryCountAsSAMPath)
 {
-   bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U));
 
    samtoramntuple(/*datafile=*/"test_compare.sam", /*treefile=*/"test_sam.ram", /*compression_algorithm=*/505,
                   /*quality_policy=*/0U);
@@ -233,7 +233,7 @@ TEST_F(BamToNTupleTest, SameEntryCountAsSAMPath)
 
 TEST_F(BamToNTupleTest, RegionQueryWorks)
 {
-   bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U));
 
    const std::array<const char *, 3> regions = {"chr1:100-200", "chr2:500-1000", "chr5:1000-5000"};
 
@@ -247,7 +247,7 @@ TEST_F(BamToNTupleTest, RegionQueryWorks)
 
 TEST_F(BamToNTupleTest, MandatoryFieldsPresent)
 {
-   bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test.bam", "test_bam.ram", false, true, 505, 0U));
 
    auto reader = ROOT::RNTupleReader::Open("RAM", "test_bam.ram");
    ASSERT_NE(reader, nullptr);
@@ -261,7 +261,7 @@ TEST_F(BamToNTupleTest, RichBAMCoversAllTagTypes)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
 
-   bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U));
 
    auto reader = ROOT::RNTupleReader::Open("RAM", "test_rich.ram");
    ASSERT_NE(reader, nullptr);
@@ -273,8 +273,8 @@ TEST_F(BamToNTupleTest, RichBAMCoversAllTagTypes)
 TEST_F(BamToNTupleTest, TagsOfEveryTypeComeBackAsSamtoolsPrintsThem)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
-   bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false, /*cache=*/true,
-                  /*compression_algorithm=*/505, /*quality_policy=*/0U);
+   ASSERT_TRUE(bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false,
+                              /*cache=*/true, /*compression_algorithm=*/505, /*quality_policy=*/0U));
 
    const auto file = RAMFile::Open("test_rich.ram");
    ASSERT_NE(file, nullptr);
@@ -296,8 +296,8 @@ TEST_F(BamToNTupleTest, TagsOfEveryTypeComeBackAsSamtoolsPrintsThem)
 TEST_F(BamToNTupleTest, MateFieldsComeBackAsInTheBam)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
-   bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false, /*cache=*/true,
-                  /*compression_algorithm=*/505, /*quality_policy=*/0U);
+   ASSERT_TRUE(bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false,
+                              /*cache=*/true, /*compression_algorithm=*/505, /*quality_policy=*/0U));
 
    const auto file = RAMFile::Open("test_rich.ram");
    ASSERT_NE(file, nullptr);
@@ -322,8 +322,8 @@ TEST_F(BamToNTupleTest, RecordsAreCountedPerReference)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
 
-   bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false, /*cache=*/true,
-                  /*compression_algorithm=*/505, /*quality_policy=*/0U);
+   ASSERT_TRUE(bamtoramntuple(/*bamfile=*/"test_rich.bam", /*treefile=*/"test_rich.ram", /*split=*/false,
+                              /*cache=*/true, /*compression_algorithm=*/505, /*quality_policy=*/0U));
 
    const auto file = RAMFile::Open("test_rich.ram");
    ASSERT_NE(file, nullptr);
@@ -336,17 +336,35 @@ TEST_F(BamToNTupleTest, RecordsAreCountedPerReference)
 TEST_F(BamToNTupleTest, InvalidFileReturnsGracefully)
 {
    testing::internal::CaptureStderr();
-   bamtoramntuple("nonexistent.bam", "out.ram", false, true, 505, 0U);
+   EXPECT_FALSE(bamtoramntuple("nonexistent.bam", "out.ram", false, true, 505, 0U));
    std::string err = testing::internal::GetCapturedStderr();
    EXPECT_NE(err.find("Cannot open BAM"), std::string::npos);
    EXPECT_FALSE(std::filesystem::exists("out.ram"));
+}
+
+// A BAM cut short must fail, not give a file holding the records before the cut.
+// htslib reads blocks ahead on its threads, so the file is large enough for the
+// cut to be met while reading records rather than the header.
+TEST_F(BamToNTupleTest, TruncatedBamFails)
+{
+   GenerateBAMFile(/*bam_path=*/"test_cut.bam", /*num_reads=*/50000);
+   std::filesystem::resize_file("test_cut.bam", std::filesystem::file_size("test_cut.bam") / 2);
+
+   testing::internal::CaptureStderr();
+   const bool converted = bamtoramntuple("test_cut.bam", "test_cut.ram", false, true, 505, 0U);
+   const std::string err = testing::internal::GetCapturedStderr();
+   std::remove("test_cut.bam");
+
+   EXPECT_FALSE(converted);
+   EXPECT_NE(err.find("truncated or damaged"), std::string::npos) << err;
+   EXPECT_FALSE(std::filesystem::exists("test_cut.ram"));
 }
 
 TEST_F(BamToNTupleTest, UnmappedAndMissingQualityHandled)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
 
-   bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U));
 
    testing::internal::CaptureStdout();
    const Long64_t count = ramntupleview("test_rich.ram", "chr1:100-2000", opts);
@@ -358,7 +376,7 @@ TEST_F(BamToNTupleTest, DifferentChromMateHandled)
 {
    GenerateRichBAMFile(/*bam_path=*/"test_rich.bam");
 
-   bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U);
+   ASSERT_TRUE(bamtoramntuple("test_rich.bam", "test_rich.ram", false, true, 505, 0U));
 
    testing::internal::CaptureStdout();
    const Long64_t count = ramntupleview("test_rich.ram", "chr2:400-600", opts);

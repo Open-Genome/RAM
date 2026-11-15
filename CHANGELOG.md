@@ -191,6 +191,11 @@ the README for what that means before 1.0.
   of its tags without a warning. Tags are now formatted by htslib, as
   `samtools view` prints them, and both a Revio and an Illumina BAM come back
   byte for byte. htslib 1.17 or newer is required, for its aux iterator.
+- A truncated or damaged BAM converted without an error: `bamtoramntuple`
+  took a read error for the end of the file and wrote a RAM file holding the
+  records before it. It now fails and leaves no output file.
+- `bamtoramntuple` and `samtoramntuple -split` exited with status 0 when the
+  conversion failed, for instance on a missing input; they now exit with 1.
 
 ## [0.1.0] - 2026-10-14
 

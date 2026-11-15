@@ -83,7 +83,7 @@ struct ChromosomeWriter {
 
 } // namespace
 
-void samtoramntuple_split_by_chromosome(const char *datafile, const char *output_prefix, int compression_algorithm,
+bool samtoramntuple_split_by_chromosome(const char *datafile, const char *output_prefix, int compression_algorithm,
                                         uint32_t quality_policy)
 {
    std::map<std::string, ChromosomeWriter> writers;
@@ -152,9 +152,14 @@ void samtoramntuple_split_by_chromosome(const char *datafile, const char *output
    };
 
    ramcore::SamParser parser;
-   if (!parser.ParseFile(datafile, header_callback, record_callback)) {
-      printf("Failed to parse SAM file %s\n", datafile);
-      return;
+   try {
+      if (!parser.ParseFile(datafile, header_callback, record_callback)) {
+         fprintf(stderr, "Failed to parse SAM file %s\n", datafile);
+         return false;
+      }
+   } catch (const std::exception &e) {
+      fprintf(stderr, "%s: %s\n", datafile, e.what());
+      return false;
    }
 
    // The reference table and the longest span are only complete once the whole
@@ -181,6 +186,7 @@ void samtoramntuple_split_by_chromosome(const char *datafile, const char *output
 
       printf("%s_%s.root: %lld records\n", output_prefix, chr.c_str(), static_cast<long long>(cw.rows));
    }
+   return true;
 }
 
 // Single-file conversion: the main thread reads blocks of whole lines, worker

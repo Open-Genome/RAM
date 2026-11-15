@@ -43,7 +43,7 @@ TEST_F(ChromosomeSplitTest, NoDataLoss)
    auto regularReader = ROOT::RNTupleReader::Open("RAM", "test_regular.root");
    Long64_t totalEntries = regularReader->GetNEntries();
 
-   samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1));
 
    Long64_t splitEntriesSum = 0;
    for (const auto &entry : std::filesystem::directory_iterator(".")) {
@@ -61,7 +61,7 @@ TEST_F(ChromosomeSplitTest, NoDataLoss)
 
 TEST_F(ChromosomeSplitTest, CorrectChromosomeAssignment)
 {
-   samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1));
 
    for (const auto &entry : std::filesystem::directory_iterator(".")) {
       std::string filename = entry.path().filename().string();
@@ -86,7 +86,7 @@ TEST_F(ChromosomeSplitTest, CorrectChromosomeAssignment)
 
 TEST_F(ChromosomeSplitTest, MetadataPresent)
 {
-   samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1));
 
    int filesChecked = 0;
    for (const auto &entry : std::filesystem::directory_iterator(".")) {
@@ -110,7 +110,7 @@ TEST_F(ChromosomeSplitTest, RegionCountsMatchTheUnsplitFile)
 {
    samtoramntuple(/*datafile=*/"test.sam", /*treefile=*/"test_regular.root", /*compression_algorithm=*/505,
                   /*quality_policy=*/1);
-   samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome("test.sam", "test_split", 505, 1));
 
    for (const auto &entry : std::filesystem::directory_iterator(".")) {
       std::string filename = entry.path().filename().string();
@@ -135,7 +135,7 @@ TEST_F(ChromosomeSplitTest, SplitFilesKeepTheLongestSpan)
       sam << "short\t0\tchr1\t300000\t60\t50M\t*\t0\t0\t" << std::string(50, 'C') << "\t*\n";
       sam << "other\t0\tchr2\t100\t60\t4M\t*\t0\t0\tACGT\t*\n";
    }
-   samtoramntuple_split_by_chromosome(spanSam, "test_split", 505, 1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome(spanSam, "test_split", 505, 1));
 
    const auto file = RAMFile::Open("test_split_chr1.root");
    ASSERT_NE(file, nullptr);
@@ -159,8 +159,8 @@ TEST_F(ChromosomeSplitTest, SplitFilesCountTheirOwnRecords)
       sam << "d\t0\tchr2\t100\t60\t4M\t*\t0\t0\tACGT\t*\n";
       sam << "e\t4\t*\t0\t0\t*\t*\t0\t0\tACGT\t*\n";
    }
-   samtoramntuple_split_by_chromosome(countSam, /*output_prefix=*/"test_split", /*compression_algorithm=*/505,
-                                      /*quality_policy=*/1);
+   ASSERT_TRUE(samtoramntuple_split_by_chromosome(countSam, /*output_prefix=*/"test_split",
+                                                  /*compression_algorithm=*/505, /*quality_policy=*/1));
 
    const auto chr1 = RAMFile::Open("test_split_chr1.root");
    ASSERT_NE(chr1, nullptr);
@@ -174,4 +174,17 @@ TEST_F(ChromosomeSplitTest, SplitFilesCountTheirOwnRecords)
    EXPECT_EQ(chr2->GetMetadata().counts.unmapped, (std::vector<uint64_t>{0, 0}));
 
    std::remove(countSam);
+}
+
+TEST_F(ChromosomeSplitTest, FailuresAreReported)
+{
+   testing::internal::CaptureStdout();
+   testing::internal::CaptureStderr();
+   const bool missingInput = samtoramntuple_split_by_chromosome("missing.sam", "test_split", 505, 1);
+   const bool missingDir = samtoramntuple_split_by_chromosome("test.sam", "no_such_dir/test_split", 505, 1);
+   testing::internal::GetCapturedStderr();
+   testing::internal::GetCapturedStdout();
+
+   EXPECT_FALSE(missingInput);
+   EXPECT_FALSE(missingDir) << "an output file that cannot be created";
 }

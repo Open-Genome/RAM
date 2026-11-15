@@ -13,7 +13,8 @@ bool samtoramntuple(const char *datafile, const char *treefile, int compression_
 
 /// Writes one RAM file per reference, named <output_prefix>_<rname>.root.
 /// Records stream to their file as they are parsed, in the order they arrive.
-void samtoramntuple_split_by_chromosome(const char *datafile, const char *output_prefix, int compression_algorithm,
-                                        uint32_t quality_policy);
+/// False when the input cannot be read or an output file cannot be created.
+[[nodiscard]] bool samtoramntuple_split_by_chromosome(const char *datafile, const char *output_prefix,
+                                                      int compression_algorithm, uint32_t quality_policy);
 
 #endif

@@ -49,6 +49,11 @@ if(TARGET samtoramntuple)
     add_test(NAME bamtoramntuple_rejects_fqzcomp_with_dropqual COMMAND bamtoramntuple in.bam -dropqual -fqzcomp)
     set_tests_properties(samtoramntuple_rejects_fqzcomp_with_illumina bamtoramntuple_rejects_fqzcomp_with_dropqual
         PROPERTIES PASS_REGULAR_EXPRESSION "-fqzcomp compresses lossless qualities")
+    # A conversion that fails must say so in its exit status.
+    add_test(NAME bamtoramntuple_fails_on_missing_input COMMAND bamtoramntuple missing.bam)
+    add_test(NAME samtoramntuple_split_fails_on_missing_input COMMAND samtoramntuple missing.sam -split)
+    set_tests_properties(bamtoramntuple_fails_on_missing_input samtoramntuple_split_fails_on_missing_input
+        PROPERTIES WILL_FAIL TRUE)
 endif()
 
 if(TARGET ramdump)

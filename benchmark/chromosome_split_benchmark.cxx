@@ -151,12 +151,14 @@ static void BM_ChromosomeSplit(benchmark::State &state)
       stdout = fopen("/dev/null", "w");
       stderr = fopen("/dev/null", "w");
 
-      samtoramntuple_split_by_chromosome(sam_file.c_str(), "bench_split_par_out", 505, 1);
+      const bool converted = samtoramntuple_split_by_chromosome(sam_file.c_str(), "bench_split_par_out", 505, 1);
 
       fclose(stdout);
       fclose(stderr);
       stdout = old_stdout;
       stderr = old_stderr;
+      if (!converted)
+         state.SkipWithError("split conversion failed");
 
       state.counters["size_MB"] = GetTotalFileSize("bench_split_par_out_") / (1024.0 * 1024.0);
       CleanupFiles("bench_split_par_out_");

@@ -21,6 +21,7 @@
 #include <array>
 #include <cerrno>
 #include <cstdint>
+#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <sstream>
@@ -134,7 +135,7 @@ void FillRecord(RAMNTupleRecord *rec, const bam1_t *b, const sam_hdr_t *hdr, uin
 
 } // namespace
 
-void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, bool /*cache*/,
+bool bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, bool /*cache*/,
                     int compression_algorithm, uint32_t quality_policy)
 {
    TStopwatch stopwatch;
@@ -143,7 +144,7 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
    samFile *bamIn = sam_open(bamfile, "r");
    if (bamIn == nullptr) {
       std::cerr << "Cannot open BAM: " << bamfile << "\n";
-      return;
+      return false;
    }
 
    hts_set_threads(bamIn, static_cast<int>(std::thread::hardware_concurrency()));
@@ -152,7 +153,7 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
    if (hdr == nullptr) {
       std::cerr << "Cannot read BAM header\n";
       sam_close(bamIn);
-      return;
+      return false;
    }
 
    auto rootFile = std::unique_ptr<TFile>(TFile::Open(treefile, "RECREATE"));
@@ -160,7 +161,7 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
       std::cerr << "Failed to create: " << treefile << "\n";
       sam_hdr_destroy(hdr);
       sam_close(bamIn);
-      return;
+      return false;
    }
 
    // The state of the file being written: filled in as the records are written,
@@ -190,7 +191,10 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
    bam1_t *rec = bam_init1();
    std::size_t count = 0;
 
-   while (sam_read1(bamIn, hdr, rec) >= 0) {
+   // sam_read1 gives -1 at the end of the file and less on a read error, such
+   // as a truncated or damaged BAM.
+   int status = 0;
+   while ((status = sam_read1(bamIn, hdr, rec)) >= 0) {
       RAMNTupleRecord &record = out.Record();
       FillRecord(&record, rec, hdr, quality_policy, rnames, rnexts, tags);
       meta.max_ref_span = std::max(meta.max_ref_span, record.GetRefSpan());
@@ -207,6 +211,16 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
    out.Finish();
    meta.block_ends = out.TakeBlockEnds();
    writer.reset();
+
+   // A file holding only the records read before the error would look complete.
+   if (status < -1) {
+      std::cerr << "Cannot read BAM: " << bamfile << " is truncated or damaged after " << count << " records\n";
+      rootFile->Close();
+      std::filesystem::remove(treefile);
+      sam_hdr_destroy(hdr);
+      sam_close(bamIn);
+      return false;
+   }
 
    // Region queries can only seek on a sorted file; the file records which it is.
    meta.coordinate_sorted = order.sorted;
@@ -237,4 +251,5 @@ void bamtoramntuple(const char *bamfile, const char *treefile, bool /*split*/, b
    rnexts.Print();
 
    stopwatch.Print();
+   return true;
 }
