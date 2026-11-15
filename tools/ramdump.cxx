@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -31,6 +32,7 @@ struct SamWriter {
 
    FILE *out;
    std::string buf{};
+   int error = 0; // errno of the first write that failed
 
    explicit SamWriter(FILE *f) : out(f) { buf.reserve(kFlushAt + 4096); }
    ~SamWriter() { Flush(); }
@@ -52,8 +54,21 @@ struct SamWriter {
 
    void Flush()
    {
-      fwrite(buf.data(), sizeof(char), buf.size(), out);
+      if (buf.empty())
+         return;
+      if (std::fwrite(buf.data(), sizeof(char), buf.size(), out) != buf.size() && error == 0)
+         error = errno;
       buf.clear();
+   }
+
+   // Writes what is left and reports whether everything reached the output; a
+   // full disk or a closed pipe often shows only when stdio's buffer is flushed.
+   [[nodiscard]] bool Finish()
+   {
+      Flush();
+      if (std::fflush(out) != 0 && error == 0)
+         error = errno;
+      return error == 0 && std::ferror(out) == 0;
    }
 };
 
@@ -282,6 +297,16 @@ int main(int argc, char *argv[])
       return 1;
    }
    SamWriter writer(owned ? owned.get() : stdout);
+   // Status 1 when the output could not be written, so that a full disk does not
+   // pass for an empty result.
+   const auto finish = [&writer, &owned, &outPath]() {
+      if (writer.Finish() && (!owned || std::fclose(owned.release()) == 0))
+         return 0;
+      const int error = writer.error != 0 ? writer.error : errno;
+      std::cerr << "ramdump: cannot write " << (outPath.empty() ? "output" : outPath) << ": " << std::strerror(error)
+                << "\n";
+      return 1;
+   };
 
    auto ram = RAMFile::Open(file);
    if (!ram) {
@@ -291,7 +316,7 @@ int main(int argc, char *argv[])
 
    if (headerOnly) {
       WriteHeader(*ram, writer);
-      return 0;
+      return finish();
    }
 
    if (withHeader && !countOnly)
@@ -301,7 +326,7 @@ int main(int argc, char *argv[])
    if (countOnly && requireFlags == 0 && excludeFlags == 0) {
       writer.Int(ramntuplescan(*ram, region.c_str(), nullptr));
       writer.EndLine();
-      return 0;
+      return finish();
    }
 
    RecordReader records(ram->GetReader());
@@ -327,5 +352,5 @@ int main(int argc, char *argv[])
       writer.EndLine();
    }
 
-   return 0;
+   return finish();
 }

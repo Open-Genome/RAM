@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
@@ -373,6 +374,18 @@ TEST_F(RamdumpTest, RejectsBadArguments)
    EXPECT_NE(Status("-x", kRamFile), 0);
    EXPECT_NE(Status("", "missing.root"), 0);
    EXPECT_EQ(Status("", kRamFile, "chr9"), 0) << "an unknown reference is empty, not an error";
+}
+
+// Output that cannot be written is an error, not an empty result.
+TEST_F(RamdumpTest, WriteErrorsFail)
+{
+   if (!std::filesystem::exists("/dev/full"))
+      GTEST_SKIP() << "no /dev/full";
+   // NOLINTNEXTLINE(bugprone-command-processor)
+   EXPECT_NE(std::system((Command("-h", kRamFile, "") + " >/dev/full 2>/dev/null").c_str()), 0);
+   // NOLINTNEXTLINE(bugprone-command-processor)
+   EXPECT_NE(std::system((Command("-c", kRamFile, "") + " >/dev/full 2>/dev/null").c_str()), 0);
+   EXPECT_NE(Status("-H -o /dev/full", kRamFile), 0);
 }
 
 } // namespace

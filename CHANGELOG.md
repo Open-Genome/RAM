@@ -196,6 +196,8 @@ the README for what that means before 1.0.
   records before it. It now fails and leaves no output file.
 - `bamtoramntuple` and `samtoramntuple -split` exited with status 0 when the
   conversion failed, for instance on a missing input; they now exit with 1.
+- `ramdump` exited with status 0 when its output could not be written, as on a
+  full disk; it now reports the error and exits with 1.
 
 ## [0.1.0] - 2026-10-14
 
