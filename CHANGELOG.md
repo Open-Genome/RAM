@@ -198,6 +198,10 @@ the README for what that means before 1.0.
   conversion failed, for instance on a missing input; they now exit with 1.
 - `ramdump` exited with status 0 when its output could not be written, as on a
   full disk; it now reports the error and exits with 1.
+- `ramdump` aborted on a region position too large for a 32-bit integer, such
+  as `chr1:99999999999`; such a position now selects nothing, as in samtools.
+  Errors while reading, such as a damaged page, now end `ramdump` with a
+  message and status 1 instead of an abort.
 
 ## [0.1.0] - 2026-10-14
 

@@ -376,6 +376,15 @@ TEST_F(RamdumpTest, RejectsBadArguments)
    EXPECT_EQ(Status("", kRamFile, "chr9"), 0) << "an unknown reference is empty, not an error";
 }
 
+// A position past any reference selects nothing, as in samtools; it used to
+// overflow and abort.
+TEST_F(RamdumpTest, HugePositionsSelectNothing)
+{
+   EXPECT_EQ(Dump("-c", "chr1:99999999999"), "0\n");
+   EXPECT_EQ(Dump("-c", "chr1:1-99999999999"), "3\n");
+   EXPECT_EQ(Status("-c", kRamFile, "chr1:99999999999-99999999999"), 0);
+}
+
 // Output that cannot be written is an error, not an empty result.
 TEST_F(RamdumpTest, WriteErrorsFail)
 {

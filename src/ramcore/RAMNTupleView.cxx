@@ -4,6 +4,7 @@
 #include <cctype>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <functional>
 #include <iostream>
 #include <limits>
@@ -53,6 +54,15 @@ int computeRefSpan(const std::vector<uint32_t> &cigarOps)
    return span > 0 ? span : 1;
 }
 
+// A 1-based position, all digits, as a 0-based one. A number past the largest
+// position clamps to it and so selects nothing, as in samtools, instead of
+// overflowing.
+Int_t toPosition(const std::string &digits)
+{
+   constexpr long long kLast = std::numeric_limits<Int_t>::max();
+   return static_cast<Int_t>(std::min(std::strtoll(digits.c_str(), nullptr, 10), kLast) - 1);
+}
+
 bool parseRegion(const std::string &region, TString &rname, Int_t &start, Int_t &end)
 {
    // Default: entire chromosome
@@ -76,19 +86,19 @@ bool parseRegion(const std::string &region, TString &rname, Int_t &start, Int_t 
       // Single position e.g. "chr1:500"
       if (rest.empty() || !std::all_of(rest.begin(), rest.end(), ::isdigit))
          return false;
-      start = end = std::stoi(rest) - 1; // SAM 1-based → 0-based
+      start = end = toPosition(rest);
    } else {
       // Range e.g. "chr1:1000-2000"
       const std::string startStr = rest.substr(0, dashPos);
       const std::string endStr = rest.substr(dashPos + 1);
 
-      // Reject empty or non-numeric strings before calling stoi
+      // Reject empty or non-numeric strings before converting them
       if (startStr.empty() || endStr.empty() || !std::all_of(startStr.begin(), startStr.end(), ::isdigit) ||
           !std::all_of(endStr.begin(), endStr.end(), ::isdigit))
          return false;
 
-      start = std::stoi(startStr) - 1; // SAM 1-based → 0-based
-      end = std::stoi(endStr) - 1;
+      start = toPosition(startStr);
+      end = toPosition(endStr);
    }
 
    // Clamp negative start (e.g. user passed position 0)

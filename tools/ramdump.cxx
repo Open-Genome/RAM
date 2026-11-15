@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <iostream>
 #include <memory>
 #include <string>
@@ -233,8 +234,10 @@ bool ParseFlag(const std::string &text, uint16_t &out)
 
 } // namespace
 
+// A damaged file or an unexpected failure reaches main as an exception; it ends
+// the program with a message and status 1 rather than an abort.
 int main(int argc, char *argv[])
-{
+try {
    // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic)
    const std::vector<std::string> args(argv + 1, argv + argc);
 
@@ -353,4 +356,7 @@ int main(int argc, char *argv[])
    }
 
    return finish();
+} catch (const std::exception &e) {
+   std::cerr << "ramdump: " << e.what() << "\n";
+   return 1;
 }
