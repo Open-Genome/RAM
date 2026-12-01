@@ -2,8 +2,9 @@
 
 RAM (ROOT Alignment/Map) is a file format for aligned sequencing reads. It
 holds the same data as SAM or BAM, stored column by column in ROOT's RNTuple:
-every record comes back byte for byte, no reference is needed to read it, and
-regions can be queried as with samtools.
+every record comes back as BAM would return it, no reference is needed to read
+it, and regions can be queried as with samtools. As in BAM, bases are stored in
+upper case and `.` becomes `N`; everything else is kept byte for byte.
 
 This repository has the tools to convert SAM and BAM files to RAM, query them
 and write them back out as SAM.
